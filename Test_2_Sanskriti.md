@@ -1,4 +1,4 @@
-First, I logged into the sphinx server and navigated to the analysis directory using the following command:
+First, I logged into the sphinx and navigated to the analysis directory using the following command:
 ```
 cd /pickett_sphinx/teaching/EPP622_2024/test2/analysis/
 ```
