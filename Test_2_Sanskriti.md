@@ -57,22 +57,23 @@ Next, I moved on to trimming the raw sequence data using skewer. To trim all my 
 ```
 for filename in SRR69* 
 do
-BASE=$( basename $filename | sed 's/.fastq//g') 
-echo $BASE 
-/sphinx_local/software/skewer/skewer 
--t 2 -l 95 -Q 30 
--x AGATCGGAAGAGCGGTTCAGCAGGAATGCCGAGACCGATCTCGTATGCCGTCTTCTGCTTG 
-$filename -o $BASE 
+  BASE=$( basename $filename | sed 's/.fastq//g') 
+  echo $BASE 
+  /sphinx_local/software/skewer/skewer 
+  -t 2 -l 95 -Q 30 
+  -x AGATCGGAAGAGCGGTTCAGCAGGAATGCCGAGACCGATCTCGTATGCCGTCTTCTGCTTG 
+  $filename -o $BASE 
 done
 ```
 After trimming the raw reads with skewer, I wanted to check the quality of the trimmed files using fastqc. To do this for all the trimmed files in the directory at once, I set up a simple for loop:
 ```
 for filename in SRR69*-trimmed.fastq
- do
- echo "Running fastqc on $filename"
- fastqc $filename
- done
+do
+  echo "Running fastqc on $filename"
+  fastqc $filename
+done
 ```
+
 
 
 
