@@ -53,7 +53,7 @@ ln -s /pickett_sphinx/teaching/EPP622_2024/test2/raw_data/SRR6922185_1.fastq .
 ln -s /pickett_sphinx/teaching/EPP622_2024/test2/raw_data/SRR6922187_1.fastq .
 ln -s /pickett_sphinx/teaching/EPP622_2024/test2/raw_data/SRR6922236_1.fastq .
 ```
-Next, I moved on to trimming the raw sequence data using skewer. To trim all my sequence files in one go, I used a simple for loop. Here’s the script I used:
+Next, I moved on to trimming the raw sequence data using skewer. To trim all my sequence files in one go, I used a simple for loop. Here’s the command I used:
 ```
 for filename in SRR69* 
 do
@@ -86,7 +86,7 @@ mkdir 3_bwa
 cd 3_bwa/
 ```
 
-Then, I navigated to the directory containing the reference genome file which was downloaded and indexed and was provided in the lab wiki to review and came back to the 3_bwa directory. The reference genome acts as a template for mapping my reads.
+Then, I navigated to the directory containing the reference genome file which was downloaded and indexed and was provided in the lab wiki and came back to the 3_bwa directory. The reference genome acts as a template for mapping my reads.
 ```
 cd /pickett_sphinx/teaching/EPP622_2024/raw_data/genome
 ```
@@ -103,7 +103,7 @@ do
     echo "Created symbolic link for $filename"
 done
 ```
-Next, I changed back into my 3_bwa directory and symbolically linked all my trimmed fastq file from 2_skewer directory.
+Next, I changed back into my 3_bwa directory and symbolically linked all my trimmed fastq files from 2_skewer directory.
 ```
 cd ../
 
@@ -112,9 +112,39 @@ do
     ln -s "$filename"
 done
 ```
-Now, that all the trimmed fastq files are linked in my 3_bwa directory, for each of the linked trimmed FASTQ files, I perform mapping and sorting by installing BWA and Samtools.
+Now, that all the trimmed fastq files are linked in my 3_bwa directory, for each of the linked trimmed FASTQ files, I perform mapping and sorting by installing BWA and Samtools. 
+```
+spack load bwa
+spack load samtools@1.15.1
+```
 
-NOTE - It takes about 5 minutes to run this command. It may take longer for you depending upon the number of reads in your assigned fastq file. 
+Here, I run BWA to align my trimmed reads (SRR69*.fastq) to the Solenopsis invicta reference genome. The bwa mem command performs the mapping, and samtools sort sorts the resulting alignments by genomic coordinates, creating a .bam file (Binary Alignment/Map) for each input FASTQ file.This  command handles basenames dynamically. By extracting the basename, I ensure that my sorted BAM files are named consistently, making them easier to identify.
+``` 
+for filename in SRR69*.fastq
+do
+basename=$(echo "$filename" | sed 's/.fastq//')
+echo $filename
+echo $basename
+bwa mem -t 3 \
+/pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.gz \
+${basename}.fastq \
+| samtools sort \
+-@ 3 -m 4G \
+-o ${basename}_sorted.bam
+done
+```
+Next, I use samtools flagstat to calculate basic statistics for each BAM file. The .stats files summarize key metrics like:
+Total number of reads
+Number of primary mapped reads and supplementary reads
+Percentage of properly paired reads
+```
+for filename in SRR69*_sorted.bam
+ do
+ samtools flagstat "$filename">"$filename.stats"
+ echo $filename.stats
+ done
+```
+
 
 
 
