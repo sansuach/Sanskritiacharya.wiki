@@ -80,6 +80,43 @@ scp sachar10@sphinx.ag.utk.edu:/pickett_sphinx/teaching/EPP622_2024/test2/analys
 scp sachar10@sphinx.ag.utk.edu:/pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/2_skewer/SRR6922187_1-trimmed_fastqc.html /home/mobaxterm/Desktop/
 scp sachar10@sphinx.ag.utk.edu:/pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/2_skewer/SRR6922236_1-trimmed_fastqc.html /home/mobaxterm/Desktop/
 ```
+I went back to the sachar10 directory and created a new directory called 3_bwa to organize all the files and results related to BWA (Burrows-Wheeler Aligner) mapping.
+```
+mkdir 3_bwa
+cd 3_bwa/
+```
+
+Then, I navigated to the directory containing the reference genome file which was downloaded and indexed and was provided in the lab wiki to review and came back to the 3_bwa directory. The reference genome acts as a template for mapping my reads.
+```
+cd /pickett_sphinx/teaching/EPP622_2024/raw_data/genome
+```
+First, I created a new directory called solenopsis_genome_index within my 3_bwa directory and I created symbolic links to the necessary genome files using for loops.This ensures that my workflow has access to the reference genome files without duplicating them
+```
+cd ../../test2/analysis/sachar10/3_bwa/
+mkdir solenopsis_genome_index
+cd 3_bwa/solenopsis_genome_index/
+```
+```
+for filename in /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.gz*
+do
+    ln -s "$filename"
+    echo "Created symbolic link for $filename"
+done
+```
+Next, I changed back into my 3_bwa directory and symbolically linked all my trimmed fastq file from 2_skewer directory.
+```
+cd ../
+
+for filename in ../2_skewer/SRR69*-trimmed.fastq
+do
+    ln -s "$filename"
+done
+```
+Now, that all the trimmed fastq files are linked in my 3_bwa directory, for each of the linked trimmed FASTQ files, I perform mapping and sorting by installing BWA and Samtools.
+
+NOTE - It takes about 5 minutes to run this command. It may take longer for you depending upon the number of reads in your assigned fastq file. 
+
+
 
 
 
