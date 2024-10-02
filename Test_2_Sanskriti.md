@@ -144,6 +144,13 @@ for filename in SRR69*_sorted.bam
  echo $filename.stats
  done
 ```
+```
+samtools flagstat SRR6922141_1-trimmed_sorted.bam
+samtools flagstat SRR6922185_1-trimmed_sorted.bam
+samtools flagstat SRR6922187_1-trimmed_sorted.bam
+samtools flagstat SRR6922236_1-trimmed_sorted.bam
+```
+
 
 
 
