@@ -269,10 +269,10 @@ I generated a list called `sample.list` of all the GVCF files for further proces
 ```
 ls SRR69*.g.vcf > sample.list
 ```
-```
+
 I ran the GATK's CombineGVCFs tool to merge the individual GVCF files into one combined file for further variant calling:
 
-```
+
 ```
 /pickett_shared/software/gatk-4.2.6.1/gatk \
 	CombineGVCFs \
