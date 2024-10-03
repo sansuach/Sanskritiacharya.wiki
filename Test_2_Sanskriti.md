@@ -344,6 +344,18 @@ Finally, I used grep to pull out the number of SNPs and indels from the stats fi
 grep 'number of SNPs:' *stats.txt
 grep 'number of indels:' *stats.txt
 ```
+```
+scp sachar10@sphinx.ag.utk.edu:/pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa .
+scp sachar10@sphinx.ag.utk.edu:/pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.fai .
+scp sachar10@sphinx.ag.utk.edu://pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/3_bwa/SRR6922141_1-trimmed_sorted.RG.bam . 
+scp sachar10@sphinx.ag.utk.edu://pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/3_bwa/SRR6922141_1-trimmed_sorted.RG.bam.bai .
+
+scp sachar10@sphinx.ag.utk.edu://pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/4_gatk/SRR6922141_1-trimmed_sorted_NC_052664.1.RG.realigned.bai .
+scp sachar10@sphinx.ag.utk.edu://pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/4_gatk/SRR6922141_1-trimmed_sorted_NC_052664.1.RG.realigned.bam .
+scp sachar10@sphinx.ag.utk.edu://pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/4_gatk/SRR6922141_1-trimmed_NC_052664.1.vcf .
+```
+
+
 
 
 
