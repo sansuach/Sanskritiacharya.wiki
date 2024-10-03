@@ -239,7 +239,6 @@ do
 	-ERC GVCF
 done
 ```
-GVCFs
 I used GATK (Genome Analysis Toolkit) and BCFTools for variant filtration and statistical analysis.**First, I created a directory to store the GVCF files and navigated into it:**
 ```
 mkdir GVCFs
