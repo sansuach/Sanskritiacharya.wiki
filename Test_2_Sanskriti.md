@@ -94,7 +94,7 @@ First, I created a new directory called solenopsis_genome_index within my 3_bwa 
 ```
 cd ../../test2/analysis/sachar10/3_bwa/
 mkdir solenopsis_genome_index
-cd 3_bwa/solenopsis_genome_index/
+cd solenopsis_genome_index/
 ```
 ```
 for filename in /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.gz*
@@ -122,27 +122,28 @@ Here, I run BWA to align my trimmed reads (SRR69*.fastq) to the Solenopsis invic
 ``` 
 for filename in SRR69*.fastq
 do
-basename=$(echo "$filename" | sed 's/.fastq//')
-echo $filename
-echo $basename
-bwa mem -t 3 \
-/pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.gz \
-${basename}.fastq \
-| samtools sort \
--@ 3 -m 4G \
--o ${basename}_sorted.bam
+  basename=$(echo "$filename" | sed 's/.fastq//')
+  echo $filename
+  echo $basename
+  bwa mem -t 3 \
+  /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.gz \
+  ${basename}.fastq \
+  | samtools sort \
+  -@ 3 -m 4G \
+  -o ${basename}_sorted.bam
 done
+
 ```
-Next, I use samtools flagstat to calculate basic statistics for each BAM file. The .stats files summarize key metrics like:
+Next, I used samtools flagstat to calculate basic statistics for each BAM file. The .stats files summarize key metrics like:
 Total number of reads
 Number of primary mapped reads and supplementary reads
 Percentage of properly paired reads
 ```
 for filename in SRR69*_sorted.bam
- do
- samtools flagstat "$filename">"$filename.stats"
- echo $filename.stats
- done
+do
+  samtools flagstat "$filename">"$filename.stats"
+  echo $filename.stats
+done
 ```
 ```
 samtools flagstat SRR6922141_1-trimmed_sorted.bam
@@ -150,12 +151,191 @@ samtools flagstat SRR6922185_1-trimmed_sorted.bam
 samtools flagstat SRR6922187_1-trimmed_sorted.bam
 samtools flagstat SRR6922236_1-trimmed_sorted.bam
 ```
+Then, I added read group information to my sorted BAM files using GATK's AddOrReplaceReadGroups tool for downstream analyses, such as variant calling, as it allows me to keep track of the origin of each read.Before running the command, I loaded the required software.Then, I looped through each sorted.bam file in the current directory, extracted the sample name from the file name, and then used GATK to add the read group information. The command below also indexes the resulting BAM file with Samtools for efficient access.
+```
+spack load openjdk@11.0.8_10
+spack load samtools@1.15.1
+```
+```
+for BAM in *_sorted.bam; do
+    SAMPLENAME=$(basename "$BAM" | sed 's/_sorted.bam$//')
+    
+    /pickett_shared/software/gatk-4.2.6.1/gatk AddOrReplaceReadGroups \
+        --INPUT $BAM \
+        --OUTPUT ${SAMPLENAME}_sorted.RG.bam \
+        --RGSM $SAMPLENAME \
+        --RGLB $SAMPLENAME \
+        --RGPL ILLUMINA \
+        --RGPU $SAMPLENAME
 
+    samtools index ${SAMPLENAME}_sorted.RG.bam
+done
+```
+I created the 4_gatk directory within sachar10 to organize the sorted BAM files and reference genome files needed for GATK analysis. Using symbolic links (ln -s), I connected the necessary files to the 4_gatk directory and navigated into it.
+```
+mkdir 4_gatk
+cd 4_gatk
+```
+I used a for loop to iterate over the sorted BAM files (*_sorted.RG.*) from the ../3_bwa directory. Using ln -s, I created symbolic links to these files within the 4_gatk directory.
+```
+for filename in ../3_bwa/SRR69*_sorted.RG.* 
+do
+    ln -s "$filename" .
+done
+```
+Next, I linked four key reference genome files from the /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/ directory. This includes the compressed genome sequence, its index, and the sequence dictionary file.The .fa.gz file contains the genome sequence, while the .gzi, .fai, and .dict files provide the necessary indexing and dictionary for rapid access during analysis.
+```
+for ref_file in /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.gz \
+                /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.gz.gzi \
+                /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.gz.fai \
+                /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.dict; do
+    ln -s "$ref_file" .
+done
+```
+I used GATK’s HaplotypeCaller tool to identify variants for multiple read files (SRR69*_sorted.RG.bam).The HaplotypeCaller is a core variant calling tool in GATK, useful for identifying SNPs and Indels. The command repeats over each BAM file, calling variants against a reference genome.
+```
+for filename in SRR69*_sorted.RG.bam; do
+    base=$(basename "$filename" _sorted.RG.bam)  
+    /pickett_shared/software/gatk-4.2.6.1/gatk \
+   --java-options "-Xmx4G" \
+   HaplotypeCaller \
+    -R solenopsis_invicta_genome.fa.gz \
+    -I "$filename" \
+   *O "${base}_NC_052664.1.vcf" \
+    *bamout "${base}_sorted_NC_052664.1.RG.realigned.bam" \
+    -L NC_052664.1
+done
+```
+Once the VCF files were generated, I used bcftools to count the number of SNPs and Indels separately in each VCF file.
+```
+spack load bcftools
+for filename in SRR69*.1.vcf; do  bcftools view -v snps "$filename" | grep -v "^#" | wc -l; done
+for filename in SRR69*.1.vcf; do  bcftools view -v indels "$filename" | grep -v "^#" | wc -l; done 
+```
+To visually inspect the identified variants, I extracted the first 5 SNPs and Indels from each VCF file for quick review and also to fill up file and line in question 6 and 7 in the answer sheet for test 2.
+```
+for filename in SRR69*_NC_052664.1.vcf
+do
+    echo "SNPs in $filename:"
+    bcftools view -v snps "$filename" | grep -v '^##' | head -n 5 
+done
+```
+```
+for filename in SRR69*_NC_052664.1.vcf
+do
+     echo "Indels in $filename:"
+    bcftools view -v indels "$filename" | grep -v '^##' | head -n 5 
+done
+```
+I used GATK’s HaplotypeCaller again to produce GVCF files, which can be used for multi-sample joint genotyping. This was done with the following command:
+```
+for filename in SRR69*_sorted.RG.bam
+do
+        /pickett_shared/software/gatk-4.2.6.1/gatk \
+	--java-options "-Xmx4G" \
+	HaplotypeCaller \
+	-R solenopsis_invicta_genome.fa.gz \
+	-I "$filename" \
+	-O "$filename".g.vcf \
+	-ERC GVCF
+done
+```
+GVCFs
+```
+mkdir GVCFs
+cd GVCFs
+```
+```
+for filename in SRR69*.g.vcf
+do
+cp "$filename" /pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/GVCFs                                                                                          done
+```
+```
+mkdir 5_gatk_combine
+cd 5_gatk_combine
+```
+```
 
+ln -s $(readlink -e ../4_gatk/solenopsis_invicta_genome.*) .
 
+ln -s /pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/GVCFs/SRR69*.g.vcf .
 
+```
 
+```
+# create the sample list
 
+ls SRR69*.g.vcf > sample.list
+```
+```
+
+# run CombineGVCFs
+```
+```
+/pickett_shared/software/gatk-4.2.6.1/gatk \
+	CombineGVCFs \
+	-R solenopsis_invicta_genome.fa.gz \
+	--variant sample.list \
+	-O solenopsis_combined.g.vcf
+```
+```
+/pickett_shared/software/gatk-4.2.6.1/gatk \
+	GenotypeGVCFs \
+	-R solenopsis_invicta_genome.fa.gz  \
+	-V solenopsis_combined.g.vcf \
+	-O solenopsis_combined.vcf
+```
+```
+spack load bcftools
+
+bcftools stats solenopsis_combined.vcf > solenopsis_combined.vcf.stats.txt
+
+less solenopsis_combined.vcf.stats.txt
+```
+```
+mkdir 6_filter
+cd 6_filter
+```
+```
+ln -s $(readlink -e ../5_gatk_combine/solenopsis_invicta_genome*) .
+ln -s $(readlink -e ../5_gatk_combine/solenopsis_combined.vcf*) . # this will link your combined VCF and the matching stats file
+```
+BASIC FILTER
+```
+/pickett_shared/software/gatk-4.2.6.1/gatk \
+> VariantFiltration \
+> -R solenopsis_invicta_genome.fa.gz  \
+> -V solenopsis_combined.vcf \
+> -O solenopsis_combined.Basicfilters.vcf \
+> --filter-name "basic_filter" --filter-expression "QUAL > 20.0 && DP > 5"
+```
+GATK FILTER
+```
+/pickett_shared/software/gatk-4.2.6.1/gatk \
+	VariantFiltration \
+	-R solenopsis_invicta_genome.fa.gz  \
+	-V solenopsis_combined.vcf \
+	-O solenopsis_combined.GATKfilters.vcf \
+	--filter-name "QD_filter" --filter-expression "QD < 2.0" \
+	--filter-name "FS_filter" --filter-expression "FS > 60.0" \
+	--filter-name "MQ_filter" --filter-expression "MQ < 40.0" \
+	--filter-name "SOR_filter" --filter-expression "SOR > 4.0" \
+	--filter-name "MQRankSum" --filter-expression "MQRankSum < -12.5" \
+	--filter-name "ReadPosRankSum" --filter-expression "ReadPosRankSum < -8.0"
+```
+```
+spack load bcftools
+
+bcftools stats -f "PASS,." ../5_gatk_combine/solenopsis_combined.vcf > solenopsis_combined.vcf.stats.txt
+
+bcftools stats -f "PASS,." solenopsis_combined.Basicfilters.vcf > solenopsis_combined.Basicfilters.vcf.stats.txt
+
+bcftools stats -f "PASS,." solenopsis_combined.GATKfilters.vcf > solenopsis_combined.GATKfilters.vcf.stats.txt
+```
+```
+grep 'number of SNPs:' *stats.txt
+grep 'number of indels:' *stats.txt
+```
 
 
 
