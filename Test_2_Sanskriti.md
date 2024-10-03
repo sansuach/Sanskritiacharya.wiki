@@ -241,19 +241,24 @@ do
 done
 ```
 GVCFs
+I used GATK (Genome Analysis Toolkit) and BCFTools for variant filtration and statistical analysis.First, I created a directory to store the GVCF files and navigated into it.
 ```
 mkdir GVCFs
 cd GVCFs
 ```
+I copied all the GVCF files (SRR69*.g.vcf) created earlier into the GVCFs directory using a loop.
 ```
 for filename in SRR69*.g.vcf
 do
-cp "$filename" /pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/GVCFs                                                                                          done
+  cp "$filename" /pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/GVCFs
+done                                                                                    
 ```
+Next, I created a 5_gatk_combine directory and moved into it.
 ```
 mkdir 5_gatk_combine
 cd 5_gatk_combine
 ```
+Then I created symbolic links to the genome reference files and the GVCF files to prepare for GATK's CombineGVCFs and GenotypeGVCFs steps. 
 ```
 
 ln -s $(readlink -e ../4_gatk/solenopsis_invicta_genome.*) .
@@ -261,15 +266,13 @@ ln -s $(readlink -e ../4_gatk/solenopsis_invicta_genome.*) .
 ln -s /pickett_sphinx/teaching/EPP622_2024/test2/analysis/sachar10/GVCFs/SRR69*.g.vcf .
 
 ```
-
+I generated a list called `sample.list` of all the GVCF files for further processing.GATK will use this file for the combination step.
 ```
-# create the sample list
-
 ls SRR69*.g.vcf > sample.list
 ```
 ```
+I ran the GATK's CombineGVCFs tool to merge the individual GVCF files into one combined file for further variant calling.
 
-# run CombineGVCFs
 ```
 ```
 /pickett_shared/software/gatk-4.2.6.1/gatk \
@@ -278,6 +281,7 @@ ls SRR69*.g.vcf > sample.list
 	--variant sample.list \
 	-O solenopsis_combined.g.vcf
 ```
+After combining, I ran GenotypeGVCFs to generate a VCF file from the combined GVCFs.
 ```
 /pickett_shared/software/gatk-4.2.6.1/gatk \
 	GenotypeGVCFs \
@@ -285,6 +289,7 @@ ls SRR69*.g.vcf > sample.list
 	-V solenopsis_combined.g.vcf \
 	-O solenopsis_combined.vcf
 ```
+To get the statistics, I loaded BCFTools and generated a stats file for the combined VCF.
 ```
 spack load bcftools
 
@@ -292,15 +297,16 @@ bcftools stats solenopsis_combined.vcf > solenopsis_combined.vcf.stats.txt
 
 less solenopsis_combined.vcf.stats.txt
 ```
+Next, I created a directory 6_filter for filtering and linked the necessary files.
 ```
 mkdir 6_filter
 cd 6_filter
 ```
 ```
 ln -s $(readlink -e ../5_gatk_combine/solenopsis_invicta_genome*) .
-ln -s $(readlink -e ../5_gatk_combine/solenopsis_combined.vcf*) . # this will link your combined VCF and the matching stats file
+ln -s $(readlink -e ../5_gatk_combine/solenopsis_combined.vcf*) . 
 ```
-BASIC FILTER
+For basic filtering, I used GATK’s VariantFiltration to apply a filter based on QUAL and DP.
 ```
 /pickett_shared/software/gatk-4.2.6.1/gatk \
 > VariantFiltration \
@@ -309,7 +315,7 @@ BASIC FILTER
 > -O solenopsis_combined.Basicfilters.vcf \
 > --filter-name "basic_filter" --filter-expression "QUAL > 20.0 && DP > 5"
 ```
-GATK FILTER
+I then ran GATK to apply more advanced filtering with several additional filters.
 ```
 /pickett_shared/software/gatk-4.2.6.1/gatk \
 	VariantFiltration \
@@ -323,6 +329,7 @@ GATK FILTER
 	--filter-name "MQRankSum" --filter-expression "MQRankSum < -12.5" \
 	--filter-name "ReadPosRankSum" --filter-expression "ReadPosRankSum < -8.0"
 ```
+To generate statistics for both the basic and advanced filtered VCF files, I used BCFTools.
 ```
 spack load bcftools
 
@@ -332,6 +339,7 @@ bcftools stats -f "PASS,." solenopsis_combined.Basicfilters.vcf > solenopsis_com
 
 bcftools stats -f "PASS,." solenopsis_combined.GATKfilters.vcf > solenopsis_combined.GATKfilters.vcf.stats.txt
 ```
+Finally, I used grep to pull out the number of SNPs and indels from the stats files after applying different filters. This helps to assess the impact of the filters on the data.
 ```
 grep 'number of SNPs:' *stats.txt
 grep 'number of indels:' *stats.txt
