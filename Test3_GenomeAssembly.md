@@ -66,10 +66,13 @@ sbatch genome_assembly.qsh
 I checked the status of my SLURM jobs using the squeue command
 ```
 squeue -u sachar10
+
 ```
 Once the assembly is complete, I used stats.sh to generate statistics about the assembled genome and saved the results in assembly.stats.
 
 ```
+conda create -n bbmap bioconda::bbmap
+conda activate bbmap
 stats.sh in=assembly.fasta > assembly.stats
 ```
 I inspected the assembly stats to analyze details like GC content, scaffold length, and coverage.
