@@ -63,12 +63,16 @@ I submitted the SLURM job script for execution
 ```
 sbatch genome_assembly.qsh
 ```
-I checked the status of my SLURM jobs using the squeue command
+I checked the status of my SLURM jobs using the squeue command:
 ```
 squeue -u sachar10
-
 ```
-Once the assembly is complete, I used stats.sh to generate statistics about the assembled genome and saved the results in assembly.stats.
+
+To count the number of reads in a FASTQ file, I used the following command:
+```
+grep -c '^@' microcitrus_australasica_nanopore.4.fastq
+```
+Once the assembly is complete, I used stats.sh from the BBMap toolkit to generate statistics about the assembled genome and saved the output in assembly.stats.
 
 ```
 conda create -n bbmap bioconda::bbmap
@@ -79,6 +83,7 @@ I inspected the assembly stats to analyze details like GC content, scaffold leng
 ```
 more assembly.stats
 ```
+
 I created and activated a new environment named compleasm for CompleAsm, which I’ll use to enhance and assess the assembly.
 ```
 conda create -n compleasm bioconda::compleasm
@@ -122,7 +127,7 @@ I submitted the CompleAsm job.
 sbatch compleasm.qsh
 
 ```
-At last, I navigated to the output directory and check the summary file for CompleAsm results, which includes lineage details and completeness metrics.
+At last, I navigated to the output directory and checked the summary file for CompleAsm results, which includes lineage details and completeness metrics.
 ```
 cd assembly.compleasm
 cat summary.txt
