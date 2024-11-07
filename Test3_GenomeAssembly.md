@@ -52,7 +52,7 @@ eval "$(conda shell.bash hook)"
 conda activate flye
 
 flye --nano-raw microcitrus_australasica_nanopore.4.fastq \
-     --out-dir /lustre/isaac/proj/UTK0318/test3/analysis/sachar10/flye_assembly \
+     --out-dir /lustre/isaac/proj/UTK0318/test3/analysis/sachar10/flye_assembly/flye \
      --genome-size 337m \
      --threads 48
 ```
