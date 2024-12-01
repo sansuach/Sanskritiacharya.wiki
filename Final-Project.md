@@ -438,54 +438,175 @@ Then, I verified the presence of parent VCF files and loaded them for analysis a
    if (!file.exists(parent1_vcf)) stop("Parent 1 VCF not found: ", parent1_vcf)
    if (!file.exists(parent2_vcf)) stop("Parent 2 VCF not found: ", parent2_vcf)
 
-   parent1 <- readVcf(parent1_vcf)
-   parent2 <- readVcf(parent2_vcf)
-   ```
-   
-   ```R
-   for (progeny_file in progeny_files) {
-     progeny <- readVcf(progeny_file)
-     progeny_variants <- rowRanges(progeny)
-     ...
-     results <- data.frame(
-       Variant_Position = names(progeny_variants),
-       Inherited_From_Parent1 = names(progeny_variants) %in% shared_with_parent1,
-       Inherited_From_Parent2 = names(progeny_variants) %in% shared_with_parent2,
-       Unique_To_Progeny = names(progeny_variants) %in% unique_to_progeny
-     )
-     write.csv(results, output_file, row.names = FALSE)
-   }
-   ```
+# Load parent VCF files
+cat("Loading Parent 1 VCF...\n")
+parent1 <- readVcf(parent1_vcf)
+cat("Loading Parent 2 VCF...\n")
+parent2 <- readVcf(parent2_vcf)
+
+# Extract variant ranges from parents
+parent1_variants <- rowRanges(parent1)
+parent2_variants <- rowRanges(parent2)
+
+# Normalize variant names (remove "chr" if present)
+names(parent1_variants) <- sub("^chr", "", names(parent1_variants))
+names(parent2_variants) <- sub("^chr", "", names(parent2_variants))
+
+# Process each progeny file
+for (progeny_file in progeny_files) {
+  cat("Processing progeny file:", progeny_file, "\n")
+  
+  # Load progeny VCF
+  progeny <- readVcf(progeny_file)
+  progeny_variants <- rowRanges(progeny)
+  names(progeny_variants) <- sub("^chr", "", names(progeny_variants))  # Normalize variant names
+  
+  # Find shared and unique variants
+  shared_with_parent1 <- intersect(names(progeny_variants), names(parent1_variants))
+  shared_with_parent2 <- intersect(names(progeny_variants), names(parent2_variants))
+  unique_to_progeny <- setdiff(names(progeny_variants), union(names(parent1_variants), names(parent2_variants)))
+  
+  # Debugging information
+  cat("Total progeny variants:", length(progeny_variants), "\n")
+  cat("Shared with Parent 1:", length(shared_with_parent1), "\n")
+  cat("Shared with Parent 2:", length(shared_with_parent2), "\n")
+  cat("Unique to progeny:", length(unique_to_progeny), "\n")
+  
+  # Create result table
+  results <- data.frame(
+    Variant_Position = names(progeny_variants),
+    Inherited_From_Parent1 = names(progeny_variants) %in% shared_with_parent1,
+    Inherited_From_Parent2 = names(progeny_variants) %in% shared_with_parent2,
+    Unique_To_Progeny = names(progeny_variants) %in% unique_to_progeny
+  )
+  
+  # Save results to file
+  progeny_basename <- tools::file_path_sans_ext(basename(progeny_file))
+  output_file <- file.path(output_dir, paste0(progeny_basename, "_segregation_results.csv"))
+  write.csv(results, output_file, row.names = FALSE)
+  
+  cat("Results saved to:", output_file, "\n")
+}
+
+cat("Segregation analysis complete for all progeny files.\n")
+```
 This loop processed each progeny, found variants shared with parents, and saved the results to CSV files.
 
 Then, I created a Circos plot to visualize the inheritance patterns among progeny using R's `circlize` package.
-First, I loaded necessary libraries and read the combined CSV files from the segregation analysis.
-
-   ```R
-   library(circlize)
-   library(dplyr)
-
-   input_directory <- "C:/Users/Sanskriti/OneDrive/Desktop/segregation/segregation_results"
-   file_list <- list.files(input_directory, pattern = "*.csv", full.names = TRUE)
-   combined_data <- data.frame()
-   ```
-Then, I extracted the chromosome and position information for each variant and removed any unnecessary columns to prepare the data for visualization.
+First, I loaded necessary libraries and read the combined CSV files from the segregation analysis.Then, I extracted the chromosome and position information for each variant and removed any unnecessary columns to prepare the data for visualization.
 Using `circlize`, I plotted the chromosome information and visualized each variant with different colors based on its inheritance (e.g., red for Parent 1, blue for Parent 2, and green for unique progeny variants). This helped in understanding the inheritance patterns visually.
 
-   ```R
-   circos.clear()
-   circos.initialize(factors = chromosome_lengths$Chromosome, xlim = cbind(rep(0, nrow(chromosome_lengths)), chromosome_lengths$Length))
-   circos.trackPlotRegion(...)
+```R
+For circus plot;
+# Load necessary libraries
+library(circlize)
+library(dplyr)
 
-   for (i in 1:nrow(combined_data)) {
-     color <- ifelse(combined_data$Inherited_From_Parent1[i] == "TRUE", "#FF0000", ...)
-     circos.rect(sector.index = combined_data$Chromosome[i], ...)
-   }
+# Define the directory containing your progeny files
+input_directory <- "C:/Users/Sanskriti/OneDrive/Desktop/segregation/segregation_results"  # Update with your actual directory path
 
-   legend("topleft", legend = c("Inherited from Parent 1", "Inherited from Parent 2", "Unique to Progeny"), ...)
-   circos.clear()
-   ```
-   
+# Read all CSV files in the directory
+file_list <- list.files(input_directory, pattern = "*.csv", full.names = TRUE)
+
+# Initialize an empty dataframe to store combined data
+combined_data <- data.frame()
+
+# Loop through each file and combine data
+for (file in file_list) {
+  # Read each file, assuming they are in CSV format
+  data <- read.csv(file, stringsAsFactors = FALSE)
+  
+  # Print the column names to ensure they are correct
+  print("Original Column Names:")
+  print(names(data))
+  
+  # Remove any leading/trailing spaces in column names
+  names(data) <- trimws(names(data))
+  
+  # Print updated column names for verification
+  print("Updated Column Names After Cleaning:")
+  print(names(data))
+  
+  # Split the Variant_Position column to extract Chromosome and Position
+  data <- data %>%
+    filter(grepl(":", Variant_Position)) %>% # Ensure the format is correct with ':'
+    mutate(
+      Chromosome = sapply(strsplit(Variant_Position, ":"), `[`, 1),
+      Position_Info = sapply(strsplit(Variant_Position, ":"), `[`, 2),
+      Position = as.numeric(sapply(strsplit(Position_Info, "_"), `[`, 1)) # Extract numeric position before allele info
+    ) %>%
+    select(-Position_Info) # Remove intermediate column
+  
+  # Print data to confirm the creation of Chromosome and Position columns
+  print("Data After Extracting Chromosome and Position:")
+  print(head(data))
+  
+  # Append to combined dataframe
+  combined_data <- bind_rows(combined_data, data)
+}
+
+# Check combined data structure
+print("Combined Data Structure:")
+str(combined_data)
+
+# Check column names in combined data
+print("Column Names in Combined Data:")
+print(names(combined_data))
+
+# Remove rows with missing values in critical columns
+combined_data <- combined_data %>%
+  filter(!is.na(Chromosome) & !is.na(Position))
+
+# Prepare data for Circos plot
+# Grouping by Chromosome for plotting
+chromosome_lengths <- combined_data %>%
+  group_by(Chromosome) %>%
+  summarize(Length = max(Position, na.rm = TRUE)) %>%
+  filter(Length > 0)  # Ensure valid chromosome lengths
+
+# Print chromosome_lengths to confirm correctness before plotting
+print("Chromosome Lengths Data:")
+print(chromosome_lengths)
+
+# Initialize Circos plot
+circos.clear()
+circos.initialize(factors = chromosome_lengths$Chromosome,
+                  xlim = cbind(rep(0, nrow(chromosome_lengths)), chromosome_lengths$Length))
+
+# Add chromosome track
+circos.trackPlotRegion(factors = chromosome_lengths$Chromosome, ylim = c(0, 1),
+                       panel.fun = function(x, y) {
+                         chr <- CELL_META$sector.index
+                         circos.text(CELL_META$xcenter, CELL_META$ycenter + 0.5, chr, cex = 0.6, facing = "clockwise", niceFacing = TRUE)
+                         circos.axis(labels.cex = 0.5)
+                       })
+
+# Plot inheritance tracks
+for (i in 1:nrow(combined_data)) {
+  # Skip any rows that have NA in Position or Chromosome (though we already filtered, this is a safety check)
+  if (is.na(combined_data$Position[i]) || is.na(combined_data$Chromosome[i])) next
+  
+  color <- ifelse(combined_data$Inherited_From_Parent1[i] == "TRUE", "#FF0000",
+                  ifelse(combined_data$Inherited_From_Parent2[i] == "TRUE", "#0000FF",
+                         ifelse(combined_data$Unique_To_Progeny[i] == "TRUE", "#00FF00", "#FFFFFF")))
+  
+  circos.rect(sector.index = combined_data$Chromosome[i],
+              xleft = combined_data$Position[i],
+              xright = combined_data$Position[i] + 1,
+              ybottom = 0,
+              ytop = 1,
+              col = color,
+              border = color)
+}
+
+# Add a legend
+legend("topleft", legend = c("Inherited from Parent 1", "Inherited from Parent 2", "Unique to Progeny"),
+       col = c("#FF0000", "#0000FF", "#00FF00"), pch = 15, bty = "n", cex = 0.8)
+
+# Clear Circos plot after drawing
+circos.clear()
+
+```
 
 
 
